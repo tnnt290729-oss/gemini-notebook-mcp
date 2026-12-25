@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gemini-notebook-mcp"
+version = "0.1.0"
+description = "Local MCP Server (stdio), CLI, and Antigravity Plugin for the official Gemini Notebook (NotebookLM) API with automatic OAuth token refresh."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/tnnt290729-oss/gemini-notebook-mcp"
+Repository = "https://github.com/tnnt290729-oss/gemini-notebook-mcp"
+Issues = "https://github.com/tnnt290729-oss/gemini-notebook-mcp/issues"
+
+[project.optional-dependencies]
+google-auth = ["google-auth>=2.29.0"]
+
+[project.scripts]
+gemini-notebook = "gemini_notebook_mcp.cli:main"
+gemini-notebook-mcp = "gemini_notebook_mcp.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
