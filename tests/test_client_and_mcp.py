@@ -11,7 +11,7 @@ import urllib.error
 from pathlib import Path
 from unittest import mock
 
-from gemini_notebook_mcp import cli
+from gemini_notebook_mcp import cli, setup as setup_mod
 from gemini_notebook_mcp.auth import TokenProvider
 from gemini_notebook_mcp.client import (
     GeminiNotebookClient,
@@ -356,6 +356,78 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(rc, 0)
         data = json.loads(buf.getvalue())
         self.assertEqual(data["notebooks"][0]["name"], "notebooks/n1")
+
+    def test_init_installs_antigravity_plugin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = Path(tmp)
+            plugin_dir = setup_mod.install_antigravity_plugin(
+                project_id="my-proj-123",
+                scope="global",
+                home_dir=fake_home,
+                python_executable="/usr/bin/python3",
+            )
+            self.assertEqual(
+                plugin_dir,
+                fake_home / ".gemini" / "config" / "plugins" / "gemini-notebook",
+            )
+            mcp_cfg = json.loads((plugin_dir / "mcp_config.json").read_text(encoding="utf-8"))
+            entry = mcp_cfg["mcpServers"]["gemini-notebook"]
+            self.assertEqual(entry["command"], "/usr/bin/python3")
+            self.assertEqual(entry["args"], ["-m", "gemini_notebook_mcp", "mcp"])
+            self.assertEqual(entry["env"]["GEMINI_NOTEBOOK_PROJECT_ID"], "my-proj-123")
+            self.assertTrue((plugin_dir / "plugin.json").exists())
+            self.assertIn("gemini-notebook", (plugin_dir / "skills" / "gemini-notebook" / "SKILL.md").read_text(encoding="utf-8"))
+
+    def test_init_merges_cursor_config(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = Path(tmp)
+            cursor_cfg = fake_home / ".cursor" / "mcp.json"
+            cursor_cfg.parent.mkdir(parents=True, exist_ok=True)
+            cursor_cfg.write_text(
+                json.dumps({"mcpServers": {"other": {"command": "other-mcp"}}}),
+                encoding="utf-8",
+            )
+            written = setup_mod.install_cursor_config(
+                project_id="my-proj-123",
+                scope="global",
+                home_dir=fake_home,
+                python_executable="/usr/bin/python3",
+            )
+            data = json.loads(written.read_text(encoding="utf-8"))
+            self.assertIn("other", data["mcpServers"])
+            self.assertEqual(
+                data["mcpServers"]["gemini-notebook"]["env"]["GEMINI_NOTEBOOK_PROJECT_ID"],
+                "my-proj-123",
+            )
+
+    def test_cli_init_skip_gcloud_and_check(self) -> None:
+        buf = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_cwd = Path(tmp)
+            with (
+                mock.patch("gemini_notebook_mcp.setup.Path.cwd", return_value=fake_cwd),
+                mock.patch("sys.stdout", buf),
+            ):
+                rc = cli.main(
+                    [
+                        "init",
+                        "--project",
+                        "demo-proj",
+                        "--client",
+                        "antigravity",
+                        "--scope",
+                        "project",
+                        "--skip-gcloud",
+                        "--skip-check",
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            out = json.loads(buf.getvalue())
+            self.assertEqual(out["status"], "ok")
+            self.assertEqual(out["project_id"], "demo-proj")
+            self.assertTrue(
+                (fake_cwd / ".agents" / "plugins" / "gemini-notebook" / "mcp_config.json").exists()
+            )
 
 
 if __name__ == "__main__":

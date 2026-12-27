@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -63,9 +64,10 @@ class TokenProvider:
                     return val
 
             # Try gcloud config fallback.
+            gcloud_bin = shutil.which("gcloud") or "gcloud"
             try:
                 proc = subprocess.run(
-                    ["gcloud", "config", "get-value", "project", "--quiet"],
+                    [gcloud_bin, "config", "get-value", "project", "--quiet"],
                     capture_output=True,
                     text=True,
                     timeout=10,
@@ -132,9 +134,10 @@ class TokenProvider:
 
     @staticmethod
     def _fetch_via_gcloud() -> str:
+        gcloud_bin = shutil.which("gcloud") or "gcloud"
         try:
             proc = subprocess.run(
-                ["gcloud", "auth", "application-default", "print-access-token"],
+                [gcloud_bin, "auth", "application-default", "print-access-token"],
                 capture_output=True,
                 text=True,
                 timeout=15,

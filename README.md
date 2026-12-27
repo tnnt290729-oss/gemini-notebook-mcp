@@ -10,9 +10,9 @@
 
 ## Mục lục
 
-1. [Yêu cầu trước khi cài đặt](#1-yêu-cầu-trước-khi-cài-đặt)
-2. [Thiết lập Google Cloud & OAuth (chỉ làm 1 lần)](#2-thiết-lập-google-cloud--oauth-chỉ-làm-1-lần)
-3. [Cài đặt repo](#3-cài-đặt-repo)
+1. [Cài đặt nhanh (2 lệnh — khuyên dùng)](#1-cài-đặt-nhanh-2-lệnh--khuyên-dùng)
+2. [Yêu cầu trước khi cài đặt](#2-yêu-cầu-trước-khi-cài-đặt)
+3. [Cài đặt thủ công (tùy chọn)](#3-cài-đặt-thủ-công-tùy-chọn)
 4. [Tích hợp vào Antigravity, Cursor, Claude Code](#4-tích-hợp-vào-antigravity-cursor-claude-code)
 5. [Danh sách 10 MCP Tools & ví dụ prompt](#5-danh-sách-10-mcp-tools--ví-dụ-prompt)
 6. [Hướng dẫn dùng CLI](#6-hướng-dẫn-dùng-cli)
@@ -22,7 +22,39 @@
 
 ---
 
-## 1. Yêu cầu trước khi cài đặt
+## 1. Cài đặt nhanh (2 lệnh — khuyên dùng)
+
+Chạy giống hệt nhau trên **Windows PowerShell, macOS và Linux** (không cần `git clone`, không cần sửa `PATH`, không cần copy/sửa tay file JSON):
+
+```bash
+pip install "git+https://github.com/tnnt290729-oss/gemini-notebook-mcp.git"
+python -m gemini_notebook_mcp init --project YOUR_PROJECT_ID
+```
+
+Lệnh `init` tự động làm trọn gói 4 việc:
+1. Bật `notebook.googleapis.com` trên Google Cloud Project của bạn.
+2. Kiểm tra OAuth ADC; nếu chưa đăng nhập hoặc thiếu scope `notebook`, tự mở trình duyệt chạy `gcloud auth application-default login`.
+3. Tự cài **Antigravity Plugin** (`plugin.json`, `SKILL.md` và `mcp_config.json`) vào `~/.gemini/config/plugins/gemini-notebook/` dùng sẵn đường dẫn Python tuyệt đối (tránh 100% lỗi `command not found` / `NOT IN PATH` trên Windows và virtualenv).
+4. Tự kiểm tra kết nối trực tiếp tới NotebookLM API và in kết quả `"status": "ok"`.
+
+**Tùy chọn mở rộng cho lệnh `init`:**
+```bash
+# Cài cho Cursor (tự gộp vào ~/.cursor/mcp.json)
+python -m gemini_notebook_mcp init --project YOUR_PROJECT_ID --client cursor
+
+# Cài cho Claude Code (tự gọi `claude mcp add`)
+python -m gemini_notebook_mcp init --project YOUR_PROJECT_ID --client claude
+
+# Chỉ cài trong thư mục project hiện tại thay vì toàn cục
+python -m gemini_notebook_mcp init --project YOUR_PROJECT_ID --scope project
+
+# Đã thiết lập gcloud sẵn, chỉ muốn tạo lại file cấu hình
+python -m gemini_notebook_mcp init --project YOUR_PROJECT_ID --skip-gcloud
+```
+
+---
+
+## 2. Yêu cầu trước khi cài đặt
 
 - **Tài khoản Google cá nhân** (Free, Google AI Plus, Pro hoặc Ultra).
   - *Lưu ý:* Trong giai đoạn Public Preview, Gemini Notebook API **chưa hỗ trợ tài khoản Google Workspace**.
@@ -32,36 +64,23 @@
 
 ---
 
-## 2. Thiết lập Google Cloud & OAuth (chỉ làm 1 lần)
+## 3. Cài đặt thủ công (tùy chọn)
 
-Chạy 2 lệnh sau trên terminal của máy bạn (thay `YOUR_PROJECT_ID` bằng Project ID Google Cloud của bạn):
+Nếu bạn không dùng lệnh `init` ở Mục 1 hoặc muốn clone repo về để phát triển:
+
+### Bước A — Bật API & cấp quyền OAuth (chạy được trên cả PowerShell và Bash)
 
 ```bash
-export PROJECT_ID="YOUR_PROJECT_ID"
-
 # Bước 1: Bật Gemini Notebook API trên Google Cloud Project
-gcloud services enable notebook.googleapis.com --project="$PROJECT_ID"
+gcloud services enable notebook.googleapis.com --project=YOUR_PROJECT_ID
 
 # Bước 2: Cấp quyền OAuth Application Default Credentials (ADC) có kèm scope `notebook`
-gcloud auth application-default login \
-  --scopes="https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/notebook"
+gcloud auth application-default login --scopes="https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/notebook"
 ```
 
 > **Quan trọng:** Bạn bắt buộc phải có `--scopes="...,https://www.googleapis.com/auth/notebook"`. Lệnh `gcloud auth login` thông thường không có scope này.
 
-*(Trên Windows PowerShell, đặt biến môi trường bằng `$env:PROJECT_ID = "YOUR_PROJECT_ID"`.)*
-
----
-
-## 3. Cài đặt repo
-
-### Cách 1: Cài trực tiếp từ GitHub (nhanh nhất)
-
-```bash
-pip install "git+https://github.com/tnnt290729-oss/gemini-notebook-mcp.git"
-```
-
-### Cách 2: Clone về máy để tùy chỉnh hoặc dùng kèm Antigravity Plugin
+### Bước B — Clone & cài editable
 
 ```bash
 git clone https://github.com/tnnt290729-oss/gemini-notebook-mcp.git
@@ -76,8 +95,7 @@ pip install -e ".[google-auth]"
 ### Kiểm tra kết nối ngay sau khi cài
 
 ```bash
-export GEMINI_NOTEBOOK_PROJECT_ID="YOUR_PROJECT_ID"
-gemini-notebook check
+python -m gemini_notebook_mcp --project YOUR_PROJECT_ID check
 ```
 
 Nếu thành công, kết quả sẽ tương tự:

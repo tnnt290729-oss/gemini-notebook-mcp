@@ -12,6 +12,7 @@ from . import __version__
 from .auth import TokenProvider
 from .client import GeminiNotebookClient
 from .mcp_server import MCPServer
+from .setup import run_init
 
 
 def _print_json(data: Any) -> None:
@@ -36,6 +37,45 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     sub = parser.add_subparsers(dest="command", required=True)
+
+    # init
+    init_cmd = sub.add_parser(
+        "init",
+        help="One-command setup: enable API, OAuth login, install MCP/plugin config, and verify connection.",
+    )
+    init_cmd.add_argument(
+        "--project",
+        dest="init_project_id",
+        default=None,
+        help="Google Cloud project ID.",
+    )
+    init_cmd.add_argument(
+        "--client",
+        choices=["antigravity", "cursor", "claude", "none"],
+        default="antigravity",
+        help="AI client to configure (default: antigravity).",
+    )
+    init_cmd.add_argument(
+        "--scope",
+        choices=["global", "project"],
+        default="global",
+        help="Install config globally or into the current project (default: global).",
+    )
+    init_cmd.add_argument(
+        "--skip-gcloud",
+        action="store_true",
+        help="Skip `gcloud services enable` and OAuth login.",
+    )
+    init_cmd.add_argument(
+        "--skip-check",
+        action="store_true",
+        help="Skip final live API connectivity check.",
+    )
+    init_cmd.add_argument(
+        "--force-login",
+        action="store_true",
+        help="Force running `gcloud auth application-default login` even if ADC already works.",
+    )
 
     # mcp
     sub.add_parser("mcp", help="Run the local MCP stdio server.")
@@ -110,6 +150,22 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "init":
+        try:
+            summary = run_init(
+                project_id=args.init_project_id or args.project_id,
+                client=args.client,
+                scope=args.scope,
+                skip_gcloud=args.skip_gcloud,
+                skip_check=args.skip_check,
+                force_login=args.force_login,
+            )
+            _print_json(summary)
+            return 0
+        except Exception as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
 
     token_provider = TokenProvider(project_id=args.project_id)
     client = GeminiNotebookClient(token_provider=token_provider)
